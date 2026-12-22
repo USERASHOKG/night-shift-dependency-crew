@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node src/night-shift.mjs run",
     "demo": "node src/night-shift.mjs demo",
+    "overnight": "node src/night-shift.mjs overnight",
     "test": "node --test test/*.test.mjs",
     "lint": "node --check src/night-shift.mjs",
     "sonar": "sonar-scanner"

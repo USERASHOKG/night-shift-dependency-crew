@@ -89,7 +89,30 @@ export async function demo() {
   console.log("Pull-the-plug proof: completed steps were not repeated after resume.");
 }
 
+export async function overnight({ hours = Number(process.env.NIGHT_SHIFT_HOURS || 6), intervalMinutes = Number(process.env.NIGHT_SHIFT_INTERVAL_MINUTES || 60) } = {}) {
+  if (!Number.isFinite(hours) || hours <= 0) throw new Error("NIGHT_SHIFT_HOURS must be greater than 0");
+  if (!Number.isFinite(intervalMinutes) || intervalMinutes <= 0) throw new Error("NIGHT_SHIFT_INTERVAL_MINUTES must be greater than 0");
+  const endAt = Date.now() + hours * 60 * 60 * 1000;
+  let cycle = 0;
+  await writeFile(LOG, "");
+  await log("overnight.started", { hours, intervalMinutes, endsAt: new Date(endAt).toISOString() });
+  while (Date.now() < endAt) {
+    cycle += 1;
+    const result = await run({ reset: true });
+    await log("overnight.cycle.completed", { cycle, status: result.status, changes: result.changes.length });
+    const remainingMs = endAt - Date.now();
+    if (remainingMs <= 0) break;
+    const sleepMs = Math.min(intervalMinutes * 60 * 1000, remainingMs);
+    await log("overnight.heartbeat", { cycle, nextCycleAt: new Date(Date.now() + sleepMs).toISOString() });
+    await new Promise((resolve) => setTimeout(resolve, sleepMs));
+  }
+  await log("overnight.completed", { cycles: cycle, finishedAt: now() });
+  console.log(`Night shift completed after ${hours} hour(s); cycles=${cycle}; log=${LOG}`);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const command = process.argv[2] || "run";
-  if (command === "demo") await demo(); else await run({ reset: command === "reset" });
+  if (command === "demo") await demo();
+  else if (command === "overnight") await overnight();
+  else await run({ reset: command === "reset" });
 }

@@ -30,6 +30,14 @@ For a normal dry run:
 npm start
 ```
 
+For the required unattended run, start this once before leaving the computer overnight:
+
+```bash
+npm run overnight
+```
+
+The default duration is six real hours with one cycle per hour. For a short local smoke test, use `NIGHT_SHIFT_HOURS=0.02 NIGHT_SHIFT_INTERVAL_MINUTES=0.01 npm run overnight`; do not use the smoke-test duration as hackathon evidence. Preserve `runs/latest.jsonl` and record the actual start/end times for the submission.
+
 Live GitHub/SonarQube adapters should be added only after setting credentials and `ALLOW_WRITES=true` in a disposable fork. The default fixture is safe, deterministic, and requires no credentials.
 
 ## Architecture
