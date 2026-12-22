@@ -1,0 +1,11 @@
+{
+  "dependencies": [
+    { "name": "express", "version": "4.18.2", "safeVersion": "4.21.2", "outdated": true, "vulnerable": false, "reason": "non-breaking patch update" },
+    { "name": "lodash", "version": "4.17.20", "safeVersion": "4.17.21", "outdated": true, "vulnerable": true, "reason": "security patch for prototype pollution" },
+    { "name": "pino", "version": "9.0.0", "safeVersion": "9.0.0", "outdated": false, "vulnerable": false, "reason": "already current" }
+  ],
+  "sonarIssues": [
+    { "key": "js:S5852", "severity": "minor", "status": "OPEN", "message": "Review regular expression for backtracking risk" },
+    { "key": "js:S4426", "severity": "info", "status": "OPEN", "message": "Use a secure cryptographic algorithm" }
+  ]
+}

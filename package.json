@@ -1,0 +1,21 @@
+{
+  "name": "night-shift-dependency-crew",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Crash-safe Omega agent team for overnight dependency and SonarQube issue triage.",
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "start": "node src/night-shift.mjs run",
+    "demo": "node src/night-shift.mjs demo",
+    "test": "node --test test/*.test.mjs",
+    "lint": "node --check src/night-shift.mjs",
+    "sonar": "sonar-scanner"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "^1.9.0",
+    "@future-agi/omega-sdk": "^1.9.0",
+    "@future-agi/omega-memory": "^1.9.0"
+  },
+  "license": "MIT"
+}

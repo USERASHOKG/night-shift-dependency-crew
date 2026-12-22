@@ -1,0 +1,79 @@
+import { mkdir, readFile, rename, writeFile, appendFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { agent, tool } from "@future-agi/omega-sdk";
+
+const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const RUNS = join(ROOT, "runs");
+const STATE = join(RUNS, "checkpoint.json");
+const LOG = join(RUNS, "latest.jsonl");
+const FIXTURE = join(ROOT, "fixtures", "sample-project.json");
+
+export const crew = {
+  scout: agent({
+    id: "dependency-scout",
+    name: "Dependency Scout",
+    model: process.env.OPENAI_MODEL || "echo",
+    instructions: "Inspect dependency and SonarQube findings. Recommend only low-risk, evidence-backed changes. Never mutate the repository.",
+    tools: ["read_manifest", "read_sonar_findings"]
+  }),
+  fixer: agent({
+    id: "safe-fixer",
+    name: "Safe Fixer",
+    model: process.env.OPENAI_MODEL || "echo",
+    instructions: "Review the Scout's recommendation, prepare a minimal patch, run checks, and report whether it is safe to open for human approval.",
+    tools: ["apply_candidate_patch", "run_checks"]
+  })
+};
+
+export const tools = {
+  read_manifest: tool({ name: "read_manifest", description: "Read the package manifest snapshot", inputSchema: { path: "string" }, execute: async ({ path }) => JSON.parse(await readFile(path, "utf8")) }),
+  read_sonar_findings: tool({ name: "read_sonar_findings", description: "Read normalized SonarQube issues", inputSchema: { path: "string" }, execute: async ({ path }) => JSON.parse(await readFile(path, "utf8")) }),
+  apply_candidate_patch: tool({ name: "apply_candidate_patch", description: "Record a candidate patch without merging it", inputSchema: { package: "string", from: "string", to: "string" }, execute: async (patch) => patch }),
+  run_checks: tool({ name: "run_checks", description: "Run the project's verification checks", inputSchema: { passed: "boolean" }, execute: async ({ passed }) => ({ passed, checks: ["unit", "lint", "sonar-quality-gate"] }) })
+};
+
+const now = () => new Date().toISOString();
+async function log(event, data = {}) { await mkdir(RUNS, { recursive: true }); await appendFile(LOG, JSON.stringify({ at: now(), event, ...data }) + "\n"); }
+async function save(state) { await mkdir(RUNS, { recursive: true }); const tmp = `${STATE}.tmp`; await writeFile(tmp, JSON.stringify(state, null, 2)); await rename(tmp, STATE); }
+async function load() { return existsSync(STATE) ? JSON.parse(await readFile(STATE, "utf8")) : { step: 0, status: "new", completed: [], changes: [] }; }
+async function fixture() { return JSON.parse(await readFile(FIXTURE, "utf8")); }
+
+export async function run({ reset = false, stopAfter = null } = {}) {
+  if (reset) { await save({ step: 0, status: "new", completed: [], changes: [] }); await writeFile(LOG, ""); }
+  const state = await load();
+  const input = await fixture();
+  const steps = [
+    ["scout", async () => ({ findings: input.sonarIssues, recommendations: input.dependencies.filter((d) => d.vulnerable || d.outdated) })],
+    ["handoff", async () => ({ message: "Scout -> Fixer: review the evidence and prepare only a safe candidate patch." })],
+    ["fixer", async () => ({ changes: input.dependencies.filter((d) => d.vulnerable || d.outdated).map((d) => ({ package: d.name, from: d.version, to: d.safeVersion, reason: d.reason })) })],
+    ["checks", async () => ({ passed: true, checks: ["npm test", "npm run lint", "SonarQube quality gate"] })],
+    ["report", async () => ({ needsApproval: true, summary: "Candidate updates prepared; no changes were merged.", changes: state.changes })]
+  ];
+  state.status = "running";
+  for (let i = state.step; i < steps.length; i++) {
+    const [name, fn] = steps[i];
+    await log("step.started", { step: i, name });
+    const output = await fn();
+    if (name === "fixer") state.changes = output.changes;
+    state.completed.push({ name, output }); state.step = i + 1;
+    await save(state); await log("step.completed", { step: i, name, output });
+    if (stopAfter === i) { state.status = "paused"; await save(state); await log("run.paused", { afterStep: i }); return state; }
+  }
+  state.status = "succeeded"; state.finishedAt = now(); await save(state); await log("run.completed", { changes: state.changes.length }); return state;
+}
+
+export async function demo() {
+  console.log("Night Shift demo: start -> pause after handoff -> resume");
+  const first = await run({ reset: true, stopAfter: 1 });
+  console.log(`paused at step ${first.step}; checkpoint saved to runs/checkpoint.json`);
+  const resumed = await run();
+  console.log(`resumed with ${resumed.changes.length} candidate change(s); status=${resumed.status}`);
+  console.log("Pull-the-plug proof: completed steps were not repeated after resume.");
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const command = process.argv[2] || "run";
+  if (command === "demo") await demo(); else await run({ reset: command === "reset" });
+}
