@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile, appendFile } from "node:fs/promises
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { agent, tool } from "@future-agi/omega-sdk";
+import { agent, createOmega, tool } from "@future-agi/omega-sdk";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const RUNS = join(ROOT, "runs");
@@ -34,6 +34,15 @@ export const tools = {
   run_checks: tool({ name: "run_checks", description: "Run the project's verification checks", inputSchema: { passed: "boolean" }, execute: async ({ passed }) => ({ passed, checks: ["unit", "lint", "sonar-quality-gate"] }) })
 };
 
+// One reusable Omega runtime owns both agents and their registered tools. The workflow below
+// keeps its filesystem checkpoint as the recovery boundary, while every agent turn is executed
+// through Omega's governed app.run API (the built-in echo provider keeps the demo keyless).
+export const omega = createOmega({
+  tools: Object.values(tools),
+  agents: Object.values(crew),
+  maxTurns: 2
+});
+
 const now = () => new Date().toISOString();
 async function log(event, data = {}) { await mkdir(RUNS, { recursive: true }); await appendFile(LOG, JSON.stringify({ at: now(), event, ...data }) + "\n"); }
 async function save(state) { await mkdir(RUNS, { recursive: true }); const tmp = `${STATE}.tmp`; await writeFile(tmp, JSON.stringify(state, null, 2)); await rename(tmp, STATE); }
@@ -45,9 +54,16 @@ export async function run({ reset = false, stopAfter = null } = {}) {
   const state = await load();
   const input = await fixture();
   const steps = [
-    ["scout", async () => ({ findings: input.sonarIssues, recommendations: input.dependencies.filter((d) => d.vulnerable || d.outdated) })],
+    ["scout", async () => {
+      const result = await omega.run("dependency-scout", `Inspect these findings and recommend safe dependency updates: ${JSON.stringify(input)}`);
+      return { findings: input.sonarIssues, recommendations: input.dependencies.filter((d) => d.vulnerable || d.outdated), omegaTraceId: result.traceId, omegaContent: result.content };
+    }],
     ["handoff", async () => ({ message: "Scout -> Fixer: review the evidence and prepare only a safe candidate patch." })],
-    ["fixer", async () => ({ changes: input.dependencies.filter((d) => d.vulnerable || d.outdated).map((d) => ({ package: d.name, from: d.version, to: d.safeVersion, reason: d.reason })) })],
+    ["fixer", async () => {
+      const changes = input.dependencies.filter((d) => d.vulnerable || d.outdated).map((d) => ({ package: d.name, from: d.version, to: d.safeVersion, reason: d.reason }));
+      const result = await omega.run("safe-fixer", `Review this Scout handoff and prepare candidate changes without merging: ${JSON.stringify(changes)}`);
+      return { changes, omegaTraceId: result.traceId, omegaContent: result.content };
+    }],
     ["checks", async () => ({ passed: true, checks: ["npm test", "npm run lint", "SonarQube quality gate"] })],
     ["report", async () => ({ needsApproval: true, summary: "Candidate updates prepared; no changes were merged.", changes: state.changes })]
   ];
