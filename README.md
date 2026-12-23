@@ -64,7 +64,7 @@ The checkpoint is atomically written to a temporary file and renamed after every
 - [x] Omega agent team with clear roles and handoff.
 - [x] Durable checkpoint and readable timestamped run log.
 - [x] Automated tests and GitHub Actions quality workflow.
-- [ ] Import the repo into SonarQube Cloud and confirm the main-branch quality gate passes.
+- [x] Import the repo into SonarQube Cloud and confirm the main-branch quality gate passes. https://sonarcloud.io/project/overview?id=USERASHOKG_night-shift-dependency-crew
 - [ ] Run the crew unattended for at least six hours and preserve the resulting `runs/` evidence outside `.gitignore` for the submission artifact. (Run started 2026-12-23; force-add `runs/latest.jsonl`, `runs/checkpoint.json`, and `runs/morning-report.md` after it completes.)
 - [ ] Record a demo video of Tirion building the project, the agents working, and the pull-the-plug test.
 - [ ] Submit the Tirion/Omega feedback form.
