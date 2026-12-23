@@ -10,6 +10,9 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL || 'https://sonarcloud.io' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,8 +24,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run lint
-      # Connect this step after importing the repository into SonarQube Cloud.
-      # The token is passed via env first; secrets are not valid in `if:` conditions.
+      # Runs only when SONAR_TOKEN secret is set (job-level env above).
+      # secrets are not valid in step `if:` conditions directly.
       - name: SonarQube Scan
         if: ${{ env.SONAR_TOKEN != '' }}
         uses: SonarSource/sonarqube-scan-action@v6
