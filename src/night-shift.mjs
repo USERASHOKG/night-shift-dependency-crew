@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { agent, createOmega, tool } from "@future-agi/omega-sdk";
+import nodemailer from "nodemailer";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const RUNS = join(ROOT, "runs");
@@ -10,6 +11,29 @@ const STATE = join(RUNS, "checkpoint.json");
 const LOG = join(RUNS, "latest.jsonl");
 const REPORT = join(RUNS, "morning-report.md");
 const FIXTURE = join(ROOT, "fixtures", "sample-project.json");
+
+async function sendMorningReportEmail(text) {
+  if (process.env.EMAIL_REPORT_ENABLED !== "true") return false;
+  const user = process.env.GMAIL_USER;
+  const pass = process.env.GMAIL_APP_PASSWORD;
+  const to = process.env.REPORT_EMAIL_TO || user;
+  if (!user || !pass || !to) {
+    throw new Error("Email is enabled, but GMAIL_USER, GMAIL_APP_PASSWORD, or REPORT_EMAIL_TO is missing");
+  }
+  const transporter = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: { user, pass }
+  });
+  await transporter.sendMail({
+    from: user,
+    to,
+    subject: "Night Shift morning report",
+    text
+  });
+  return true;
+}
 
 export const crew = {
   scout: agent({
@@ -113,6 +137,7 @@ export async function morningReport() {
   await mkdir(RUNS, { recursive: true });
   await writeFile(REPORT, text);
   console.log(text);
+  if (await sendMorningReportEmail(text)) console.log(`Morning report emailed to ${process.env.REPORT_EMAIL_TO || process.env.GMAIL_USER}`);
   return text;
 }
 

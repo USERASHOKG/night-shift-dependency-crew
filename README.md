@@ -31,6 +31,17 @@ npm start
 node src/night-shift.mjs report   # writes runs/morning-report.md
 ```
 
+### Optional email delivery
+
+The morning report can also be sent by Gmail SMTP. Copy `.env.example` to `.env`, enable email, and fill in `GMAIL_USER`, a Gmail **App Password**, and `REPORT_EMAIL_TO`. Keep `.env` private and never commit it. Then run:
+
+```bash
+set -a; . ./.env; set +a
+node src/night-shift.mjs report
+```
+
+Email is opt-in and disabled by default. The report is always written to `runs/morning-report.md` even when email is disabled.
+
 For the required unattended run, start this once before leaving the computer overnight:
 
 ```bash
