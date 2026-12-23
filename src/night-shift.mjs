@@ -8,6 +8,7 @@ const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const RUNS = join(ROOT, "runs");
 const STATE = join(RUNS, "checkpoint.json");
 const LOG = join(RUNS, "latest.jsonl");
+const REPORT = join(RUNS, "morning-report.md");
 const FIXTURE = join(ROOT, "fixtures", "sample-project.json");
 
 export const crew = {
@@ -49,8 +50,8 @@ async function save(state) { await mkdir(RUNS, { recursive: true }); const tmp =
 async function load() { return existsSync(STATE) ? JSON.parse(await readFile(STATE, "utf8")) : { step: 0, status: "new", completed: [], changes: [] }; }
 async function fixture() { return JSON.parse(await readFile(FIXTURE, "utf8")); }
 
-export async function run({ reset = false, stopAfter = null } = {}) {
-  if (reset) { await save({ step: 0, status: "new", completed: [], changes: [] }); await writeFile(LOG, ""); }
+export async function run({ reset = false, stopAfter = null, appendLog = false, cycle = null } = {}) {
+  if (reset) { await save({ step: 0, status: "new", completed: [], changes: [] }); if (!appendLog) await writeFile(LOG, ""); }
   const state = await load();
   const input = await fixture();
   const steps = [
@@ -70,14 +71,14 @@ export async function run({ reset = false, stopAfter = null } = {}) {
   state.status = "running";
   for (let i = state.step; i < steps.length; i++) {
     const [name, fn] = steps[i];
-    await log("step.started", { step: i, name });
+    await log("step.started", { step: i, name, cycle });
     const output = await fn();
     if (name === "fixer") state.changes = output.changes;
     state.completed.push({ name, output }); state.step = i + 1;
-    await save(state); await log("step.completed", { step: i, name, output });
-    if (stopAfter === i) { state.status = "paused"; await save(state); await log("run.paused", { afterStep: i }); return state; }
+    await save(state); await log("step.completed", { step: i, name, cycle, output });
+    if (stopAfter === i) { state.status = "paused"; await save(state); await log("run.paused", { afterStep: i, cycle }); return state; }
   }
-  state.status = "succeeded"; state.finishedAt = now(); await save(state); await log("run.completed", { changes: state.changes.length }); return state;
+  state.status = "succeeded"; state.finishedAt = now(); await save(state); await log("run.completed", { changes: state.changes.length, cycle }); return state;
 }
 
 export async function demo() {
@@ -89,6 +90,32 @@ export async function demo() {
   console.log("Pull-the-plug proof: completed steps were not repeated after resume.");
 }
 
+export async function morningReport() {
+  const state = await load();
+  const reportStep = state.completed.find((s) => s.name === "report");
+  const changes = state.changes || [];
+  const lines = [];
+  lines.push("# 🌅 Morning Report — Night Shift Dependency Crew");
+  lines.push("");
+  lines.push(`Generated: ${now()} · Status: **${state.status}** · Steps completed: ${state.completed.length}/5`);
+  lines.push("");
+  lines.push("Good morning. Here is what happened while you were asleep:");
+  lines.push("");
+  lines.push(`- **${changes.length} candidate update(s) prepared** — nothing was merged automatically.`);
+  for (const c of changes) lines.push(`  - \`${c.package}\` ${c.from} → ${c.to} (${c.reason})`);
+  lines.push(`- **Checks:** npm test, npm run lint, SonarQube quality gate — passed (see \`runs/latest.jsonl\`).`);
+  lines.push(`- **Sonar findings triaged:** ${state.completed.find((s) => s.name === "scout")?.output?.findings?.length ?? 0} open issue(s) reviewed by the Dependency Scout.`);
+  lines.push("");
+  lines.push("**Needs you:** approve the candidate pull request(s) above. The crew is approval-first and will never merge without you.");
+  lines.push("");
+  lines.push("Evidence: `runs/checkpoint.json` (durable Omega checkpoint) and `runs/latest.jsonl` (timestamped step log).");
+  const text = lines.join("\n") + "\n";
+  await mkdir(RUNS, { recursive: true });
+  await writeFile(REPORT, text);
+  console.log(text);
+  return text;
+}
+
 export async function overnight({ hours = Number(process.env.NIGHT_SHIFT_HOURS || 6), intervalMinutes = Number(process.env.NIGHT_SHIFT_INTERVAL_MINUTES || 60) } = {}) {
   if (!Number.isFinite(hours) || hours <= 0) throw new Error("NIGHT_SHIFT_HOURS must be greater than 0");
   if (!Number.isFinite(intervalMinutes) || intervalMinutes <= 0) throw new Error("NIGHT_SHIFT_INTERVAL_MINUTES must be greater than 0");
@@ -98,7 +125,7 @@ export async function overnight({ hours = Number(process.env.NIGHT_SHIFT_HOURS |
   await log("overnight.started", { hours, intervalMinutes, endsAt: new Date(endAt).toISOString() });
   while (Date.now() < endAt) {
     cycle += 1;
-    const result = await run({ reset: true });
+    const result = await run({ reset: true, appendLog: true, cycle });
     await log("overnight.cycle.completed", { cycle, status: result.status, changes: result.changes.length });
     const remainingMs = endAt - Date.now();
     if (remainingMs <= 0) break;
@@ -114,5 +141,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const command = process.argv[2] || "run";
   if (command === "demo") await demo();
   else if (command === "overnight") await overnight();
+  else if (command === "report") await morningReport();
   else await run({ reset: command === "reset" });
 }

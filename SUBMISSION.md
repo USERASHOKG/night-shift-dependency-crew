@@ -2,9 +2,10 @@
 
 **Project:** Night Shift Dependency Crew  
 **Repository:** https://github.com/USERASHOKG/night-shift-dependency-crew  
-**SonarQube Cloud:** TODO after import  
-**Demo video:** TODO  
-**Feedback form:** TODO  
+**SonarQube Cloud:** TODO after import (set `sonar.organization`, add `SONAR_TOKEN`/`SONAR_HOST_URL` repo secrets, confirm quality gate passes on `main`)  
+**6-hour run:** `npm run overnight` — append-log fix verified 2026-12-23 (3-cycle smoke test accumulated in one timestamped log); real 6-hour run to be preserved in `runs/`  
+**Demo video:** TODO (≤3 min: Tirion build → Omega crew → pull-the-plug resume → morning report)  
+**Feedback form:** TODO (Tirion/Omega feedback form from WeMakeDevs page)  
 **X post:** TODO  
 **LinkedIn post:** TODO
 
@@ -19,3 +20,7 @@ Two crash-safe Omega agents turn overnight dependency and SonarQube drift into v
 - Together: the Fixer only proposes changes after the Scout produces evidence, and the report blocks merge until checks pass and a human approves.
 - Real-team value: dependency drift and recurring quality issues are common maintenance work.
 - Demo: the included script is designed to fit in three minutes and shows the pull-the-plug proof.
+
+## Morning report
+
+`node src/night-shift.mjs report` writes `runs/morning-report.md`: candidate updates, checks run, Sonar findings triaged, and a clear “Needs you: approve” handover. Nothing is merged automatically.
