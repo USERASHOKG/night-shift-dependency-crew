@@ -132,7 +132,16 @@ export async function overnight({ hours = Number(process.env.NIGHT_SHIFT_HOURS |
     if (remainingMs <= 0) break;
     const sleepMs = Math.min(intervalMinutes * 60 * 1000, remainingMs);
     await log("overnight.heartbeat", { cycle, nextCycleAt: new Date(Date.now() + sleepMs).toISOString() });
-    await new Promise((resolve) => setTimeout(resolve, sleepMs));
+    console.log(`[overnight] cycle ${cycle} done at ${now()}; sleeping until ${new Date(Date.now() + sleepMs).toISOString()}`);
+    // Sleep in short chunks with console output so long unattended runs
+    // are never mistaken for a hung/idle process.
+    let slept = 0;
+    while (slept < sleepMs) {
+      const chunk = Math.min(60_000, sleepMs - slept);
+      await new Promise((resolve) => setTimeout(resolve, chunk));
+      slept += chunk;
+      console.log(`[overnight] heartbeat ${now()} cycle=${cycle} remaining=${Math.round((endAt - Date.now()) / 1000)}s`);
+    }
   }
   await log("overnight.completed", { cycles: cycle, finishedAt: now() });
   console.log(`Night shift completed after ${hours} hour(s); cycles=${cycle}; log=${LOG}`);
