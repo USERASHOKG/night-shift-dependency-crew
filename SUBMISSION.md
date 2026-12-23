@@ -2,7 +2,7 @@
 
 **Project:** Night Shift Dependency Crew  
 **Repository:** https://github.com/USERASHOKG/night-shift-dependency-crew  
-**SonarQube Cloud:** TODO after import (set `sonar.organization`, add `SONAR_TOKEN`/`SONAR_HOST_URL` repo secrets, confirm quality gate passes on `main`)  
+**SonarQube Cloud:** https://sonarcloud.io/project/overview?id=USERASHOKG_night-shift-dependency-crew (org `userashokg`, public project, Quality Gate **Passed** on `main` via Automatic Analysis; verified 2026-12-23)  
 **6-hour run:** `npm run overnight` — append-log fix verified 2026-12-23 (3-cycle smoke test accumulated in one timestamped log); real 6-hour run to be preserved in `runs/`  
 **Demo video:** TODO (≤3 min: Tirion build → Omega crew → pull-the-plug resume → morning report)  
 **Feedback form:** TODO (Tirion/Omega feedback form from WeMakeDevs page)  

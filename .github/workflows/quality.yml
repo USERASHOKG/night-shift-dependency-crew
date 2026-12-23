@@ -10,25 +10,19 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL || 'https://sonarcloud.io' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run lint
-      # Runs only when SONAR_TOKEN secret is set (job-level env above).
-      # secrets are not valid in step `if:` conditions directly.
-      - name: SonarQube Scan
-        if: ${{ env.SONAR_TOKEN != '' }}
-        uses: SonarSource/sonarqube-scan-action@v6
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+      # SonarQube Cloud analysis runs via Automatic Analysis on the
+      # imported public project (org: userashokg). CI-based scanner
+      # runs are intentionally not used here because Automatic
+      # Analysis and CI analysis conflict on the same project.
+      # Quality Gate: https://sonarcloud.io/project/overview?id=USERASHOKG_night-shift-dependency-crew
