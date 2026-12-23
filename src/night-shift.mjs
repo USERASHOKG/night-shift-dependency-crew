@@ -51,7 +51,7 @@ async function load() { return existsSync(STATE) ? JSON.parse(await readFile(STA
 async function fixture() { return JSON.parse(await readFile(FIXTURE, "utf8")); }
 
 export async function run({ reset = false, stopAfter = null, appendLog = false, cycle = null } = {}) {
-  if (reset) { await save({ step: 0, status: "new", completed: [], changes: [] }); if (!appendLog) await writeFile(LOG, ""); }
+  if (reset) { await mkdir(RUNS, { recursive: true }); await save({ step: 0, status: "new", completed: [], changes: [] }); if (!appendLog) await writeFile(LOG, ""); }
   const state = await load();
   const input = await fixture();
   const steps = [
@@ -121,6 +121,7 @@ export async function overnight({ hours = Number(process.env.NIGHT_SHIFT_HOURS |
   if (!Number.isFinite(intervalMinutes) || intervalMinutes <= 0) throw new Error("NIGHT_SHIFT_INTERVAL_MINUTES must be greater than 0");
   const endAt = Date.now() + hours * 60 * 60 * 1000;
   let cycle = 0;
+  await mkdir(RUNS, { recursive: true });
   await writeFile(LOG, "");
   await log("overnight.started", { hours, intervalMinutes, endsAt: new Date(endAt).toISOString() });
   while (Date.now() < endAt) {
