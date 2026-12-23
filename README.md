@@ -28,6 +28,7 @@ For a normal dry run:
 
 ```bash
 npm start
+node src/night-shift.mjs report   # writes runs/morning-report.md
 ```
 
 For the required unattended run, start this once before leaving the computer overnight:
@@ -36,7 +37,7 @@ For the required unattended run, start this once before leaving the computer ove
 npm run overnight
 ```
 
-The default duration is six real hours with one cycle per hour. For a short local smoke test, use `NIGHT_SHIFT_HOURS=0.02 NIGHT_SHIFT_INTERVAL_MINUTES=0.01 npm run overnight`; do not use the smoke-test duration as hackathon evidence. Preserve `runs/latest.jsonl` and record the actual start/end times for the submission.
+The default duration is six real hours with one cycle per hour. Cycles append to a single `runs/latest.jsonl` (started/completed/heartbeat events with timestamps), so the log itself proves the elapsed unattended span. A shorter `NIGHT_SHIFT_INTERVAL_MINUTES` (e.g. 30) gives denser heartbeat evidence over the same six hours. For a short local smoke test, use `NIGHT_SHIFT_HOURS=0.02 NIGHT_SHIFT_INTERVAL_MINUTES=0.01 npm run overnight`; do not use the smoke-test duration as hackathon evidence. Preserve `runs/latest.jsonl` and record the actual start/end times for the submission.
 
 Live GitHub/SonarQube adapters should be added only after setting credentials and `ALLOW_WRITES=true` in a disposable fork. The default fixture is safe, deterministic, and requires no credentials.
 
@@ -64,7 +65,7 @@ The checkpoint is atomically written to a temporary file and renamed after every
 - [x] Durable checkpoint and readable timestamped run log.
 - [x] Automated tests and GitHub Actions quality workflow.
 - [ ] Import the repo into SonarQube Cloud and confirm the main-branch quality gate passes.
-- [ ] Run the crew unattended for at least six hours and preserve the resulting `runs/` evidence outside `.gitignore` for the submission artifact.
+- [ ] Run the crew unattended for at least six hours and preserve the resulting `runs/` evidence outside `.gitignore` for the submission artifact. (Run started 2026-12-23; force-add `runs/latest.jsonl`, `runs/checkpoint.json`, and `runs/morning-report.md` after it completes.)
 - [ ] Record a demo video of Tirion building the project, the agents working, and the pull-the-plug test.
 - [ ] Submit the Tirion/Omega feedback form.
 - [ ] Add X and LinkedIn links if entering the social bonus.
